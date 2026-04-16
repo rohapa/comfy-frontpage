@@ -1,0 +1,12 @@
+<svg width="193" height="58" viewBox="0 0 193 58" fill="none" xmlns="http://www.w3.org/2000/svg">
+<rect width="193" height="58" fill="#202020"/>
+<rect width="193" height="58" rx="16.3661" fill="#7E7C78"/>
+<rect width="193" height="58" rx="16.3661" fill="black" fill-opacity="0.75"/>
+<text fill="#C2BFB9" style="white-space: pre" xml:space="preserve" font-family="PP Formula" font-size="7.9402" font-weight="800" letter-spacing="-0.01em"><tspan x="139.792" y="16.8821">OUTPUT</tspan></text>
+<circle cx="179.214" cy="13.9834" r="1.9834" fill="#F2FF59"/>
+<circle cx="13.7561" cy="14.4173" r="2.41727" fill="#F2FF59"/>
+<rect x="7.99072" y="32.0601" width="177.797" height="6.59509" rx="3.29754" fill="#3C3C3C"/>
+<rect x="7.99072" y="32.0601" width="82.9056" height="6.59509" rx="3.29754" fill="#C2BFB9"/>
+<path d="M180.35 34.7893L177.735 33.7608C177.355 33.6111 176.943 33.8915 176.943 34.3003L176.943 36.3574C176.943 36.7662 177.355 37.0466 177.735 36.897L180.35 35.8684C180.84 35.6756 180.84 34.9821 180.35 34.7893Z" fill="#C2BFB9"/>
+<path d="M12.4588 35.8684L15.0734 36.897C15.4538 37.0466 15.8654 36.7662 15.8654 36.3574L15.8654 34.3003C15.8654 33.8915 15.4538 33.6111 15.0734 33.7608L12.4588 34.7893C11.9688 34.9821 11.9688 35.6756 12.4588 35.8684Z" fill="#3C3C3C"/>
+</svg>

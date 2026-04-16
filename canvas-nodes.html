@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Connect Nodes - Canvas</title>
+<style>
+@font-face {
+  font-family: 'PP Formula';
+  src: url('https://db.onlinewebfonts.com/t/5b66a95e059e0273779f27dfe10aa655.woff2') format('woff2');
+  font-weight: 800;
+  font-style: normal;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+html, body { width:100%; height:100%; overflow:hidden; background:#211927; }
+#canvas { width:100vw; height:100vh; display:block; touch-action:none; user-select:none; }
+#controls {
+  position:fixed; bottom:20px; left:20px;
+  display:flex; flex-direction:column; gap:6px; z-index:100;
+}
+.cb {
+  width:34px; height:34px; background:#2a1f35; border:1px solid #3a2a4a;
+  border-radius:8px; color:#F2FF59; font-size:18px; cursor:pointer;
+  display:flex; align-items:center; justify-content:center; font-family:monospace; outline:none;
+}
+.cb:hover { background:#3a2a4a; }
+/* Hidden element to force font load */
+.font-preload { font-family: 'PP Formula'; position: absolute; left: -9999px; }
+</style>
+</head>
+<body>
+<div class="font-preload">CANNY EDGE DEPTH MAP</div>
+<canvas id="canvas"></canvas>
+
+<script>
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+
+// ── View state ─────────────────────────────────────────────────────────
+let vx = 0, vy = 0, vz = 1;
+
+// ── Image loading ──────────────────────────────────────────────────────
+const imgGreen = new Image();
+imgGreen.src = 'green-node-image.png';
+imgGreen.onload = () => { if (typeof draw === 'function') draw(); };
+
+const imgRed = new Image();
+imgRed.src = 'red-node-image.png';
+imgRed.onload = () => { if (typeof draw === 'function') draw(); };
+
+const imgBlue = new Image();
+imgBlue.src = 'blue-node-image.png';
+imgBlue.onload = () => { if (typeof draw === 'function') draw(); };
+
+const imgPurple = new Image();
+imgPurple.src = 'purple-node-image.png';
+imgPurple.onload = () => { if (typeof draw === 'function') draw(); };
+
+const svgOutputRaw = `<svg width="386" height="116" viewBox="0 0 193 58" fill="none" xmlns="http://www.w3.org/2000/svg">
+<rect width="193" height="58" rx="16.3661" fill="#7E7C78"/>
+<rect width="193" height="58" rx="16.3661" fill="black" fill-opacity="0.75"/>
+<path d="M142.976 17.0794C141.15 17.0794 140.141 15.8487 140.141 14.1892V13.2363C140.141 11.5848 141.158 10.362 142.976 10.362C144.794 10.362 145.803 11.5848 145.803 13.2363V14.1892C145.803 15.8487 144.794 17.0794 142.976 17.0794ZM141.404 14.348C141.404 15.2373 141.864 15.9995 142.976 15.9995C144.08 15.9995 144.54 15.2373 144.54 14.348V13.0855C144.54 12.2121 144.08 11.4419 142.976 11.4419C141.864 11.4419 141.404 12.2121 141.404 13.0855V14.348ZM149.176 17.0794C147.373 17.0794 146.595 16.3489 146.595 14.6179V10.4414H147.842V14.7529C147.842 15.666 148.255 15.9995 149.176 15.9995C150.089 15.9995 150.502 15.666 150.502 14.7529V10.4414H151.748V14.6179C151.748 16.3648 150.97 17.0794 149.176 17.0794ZM154.275 17V11.5292H152.322V10.4414H157.475V11.5292H155.522V17H154.275ZM158.092 17V10.4414H161.006C162.538 10.4414 163.285 11.1004 163.285 12.6011V12.6805C163.285 14.1653 162.578 14.8482 161.006 14.8482H159.33V17H158.092ZM159.33 13.7922H161.03C161.744 13.7922 162.014 13.5063 162.014 12.8711V12.3947C162.014 11.7674 161.744 11.4895 161.03 11.4895H159.33V13.7922ZM166.524 17.0794C164.721 17.0794 163.943 16.3489 163.943 14.6179V10.4414H165.19V14.7529C165.19 15.666 165.603 15.9995 166.524 15.9995C167.437 15.9995 167.85 15.666 167.85 14.7529V10.4414H169.096V14.6179C169.096 16.3648 168.318 17.0794 166.524 17.0794ZM171.623 17V11.5292H169.67V10.4414H174.823V11.5292H172.87V17H171.623Z" fill="#C2BFB9"/>
+<circle cx="179.214" cy="13.9834" r="1.9834" fill="#F2FF59"/>
+<circle cx="13.7561" cy="14.4173" r="2.41727" fill="#F2FF59"/>
+</svg>`;
+const imgOutputSvg = new Image();
+imgOutputSvg.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgOutputRaw);
+imgOutputSvg.onload = () => { if (typeof draw === 'function') draw(); };
+
+// ── Node definitions ───────────────────────────────────────────────────
+const nodes = {
+  'n-green': {
+    x: 100, y: 350, w: 339, h: 409, ox: 0, oy: 0,
+    type: 'image', color: '#15FF00', rx: 26, img: imgGreen
+  },
+  'n-red': {
+    x: 950, y: 100, w: 339, h: 409, ox: 0, oy: 0,
+    type: 'image', color: '#D62828', rx: 26, img: imgRed
+  },
+  'n-blue': {
+    x: 950, y: 650, w: 339, h: 409, ox: 0, oy: 0,
+    type: 'image', color: '#1EB3EE', rx: 26, img: imgBlue
+  },
+  'n-purple': {
+    x: 1450, y: 250, w: 595, h: 718, ox: 0, oy: 0,
+    type: 'purple', color: '#3C07F9', rx: 30, img: imgPurple
+  },
+  'n-output-ui': {
+    x: 500, y: 530, w: 386, h: 116, ox: 0, oy: 0,
+    type: 'svg', img: imgOutputSvg, progress: 0.466
+  }
+};
+
+// ── Edge definitions ───────────────────────────────────────────────────
+// 24px padding from edges. Node dimensions: green/red/blue: 339x409, purple: 595x718
+// Chip dots at: x + 24 + 18 = x + 42, y + 42 + 22 = y + 64 (canny), y + 100 + 22 = y + 122 (depth)
+// Green node markers: 42px from top, stacked ~26px apart
+const edges = [
+  { src: 'n-green', sfx: (339 - 24) / 339, sfy: 42 / 409,        // green right edge, 42px from top
+    tgt: 'n-red', tfx: 24 / 339, tfy: 24 / 409 },                 // red left edge, 24px from top
+  { src: 'n-green', sfx: (339 - 24) / 339, sfy: (42 + 26) / 409, // green right edge, 68px from top
+    tgt: 'n-output-ui', tfx: 13.8 / 193, tfy: 14.4 / 58 },        // output UI left dot
+  { src: 'n-output-ui', sfx: 179.2 / 193, sfy: 14.0 / 58,         // output UI right dot
+    tgt: 'n-blue', tfx: 24 / 339, tfy: 24 / 409 },                // blue left edge, 24px from top
+  { src: 'n-red', sfx: (339 - 24) / 339, sfy: 24 / 409,    // red right edge, 24px from top
+    tgt: 'n-purple', tfx: 42 / 595, tfy: 64 / 718 },       // Connect to CANNY EDGE left dot
+  { src: 'n-blue', sfx: (339 - 24) / 339, sfy: 24 / 409,   // blue right edge, 24px from top
+    tgt: 'n-purple', tfx: 42 / 595, tfy: 122 / 718 }       // Connect to DEPTH MAP left dot
+];
+
+// ── Utility functions ──────────────────────────────────────────────────
+function absPos(id) {
+  const n = nodes[id];
+  return { x: n.x + n.ox, y: n.y + n.oy, w: n.w, h: n.h };
+}
+
+function anchor(id, fx, fy) {
+  const p = absPos(id);
+  return { x: p.x + p.w * fx, y: p.y + p.h * fy };
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+// ── Draw functions ─────────────────────────────────────────────────────
+function drawGlow() {
+  ctx.save();
+  ctx.globalAlpha = 0.95;
+  ctx.filter = 'blur(40px)';
+  ctx.beginPath();
+  ctx.ellipse(-60, 460, 217, 257, -0.29, 0, Math.PI * 2);
+  ctx.fillStyle = '#211927';
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawImageCover(ctx, x, y, w, h, rx, color, img, filter) {
+  ctx.save();
+  if (filter) ctx.filter = filter;
+  ctx.beginPath();
+  roundRect(ctx, x, y, w, h, rx);
+  if (img && img.complete && img.naturalWidth !== 0) {
+    ctx.clip();
+    const aspectNode = w / h;
+    const aspectImg = img.naturalWidth / img.naturalHeight;
+    let drawW, drawH, drawX, drawY;
+    
+    if (aspectImg > aspectNode) {
+      drawH = h;
+      drawW = h * aspectImg;
+      drawX = x - (drawW - w) / 2;
+      drawY = y;
+    } else {
+      drawW = w;
+      drawH = w / aspectImg;
+      drawX = x;
+      drawY = y - (drawH - h) / 2;
+    }
+    ctx.drawImage(img, drawX, drawY, drawW, drawH);
+  } else {
+    ctx.fillStyle = color;
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function levelsFilter(progress) {
+  // Map 0–1 slider to a levels effect:
+  // progress 0.5 = identity (brightness 1, contrast 1)
+  // progress 0   = dark crushed shadows
+  // progress 1   = blown highlights
+  const t = progress * 2 - 1;
+  const brightness = 1 + t * 0.9;
+  const contrast   = 1 - Math.abs(t) * 0.3;
+  return `brightness(${brightness.toFixed(3)}) contrast(${contrast.toFixed(3)})`;
+}
+
+function drawDepthBlur(ctx, x, y, w, h, rx, img, progress) {
+  if (!img || !img.complete || !img.naturalWidth) return;
+
+  const blurPx = progress * 20;
+
+  // Compose everything into a w×h offscreen canvas.
+  // The offscreen canvas acts as a natural w×h bounding box — blur overflow
+  // is clipped by the offscreen bounds before it ever reaches the main canvas.
+  const result = document.createElement('canvas');
+  result.width  = w;
+  result.height = h;
+  const rCtx = result.getContext('2d');
+
+  // 1. Sharp base at (0,0) in offscreen space
+  rCtx.drawImage(img, 0, 0, w, h);
+
+  if (blurPx >= 0.4) {
+    // 2. Blurred copy with padding so gaussian doesn't darken edges
+    const pad = Math.ceil(blurPx * 2);
+    const bCanvas = document.createElement('canvas');
+    bCanvas.width  = w + pad * 2;
+    bCanvas.height = h + pad * 2;
+    const bCtx = bCanvas.getContext('2d');
+    bCtx.filter = `blur(${blurPx.toFixed(1)}px)`;
+    bCtx.drawImage(img, pad, pad, w, h);
+    bCtx.filter = 'none';
+
+    // 3. Depth gradient mask on the blur layer
+    const cx = bCanvas.width  * 0.5;
+    const cy = bCanvas.height * 0.38;
+    const innerR = Math.min(w, h) * 0.15 * (1 - progress * 0.4);
+    const outerR = Math.max(w, h) * 0.85;
+    const grad = bCtx.createRadialGradient(cx, cy, innerR, cx, cy, outerR);
+    grad.addColorStop(0,   'rgba(0,0,0,0)');
+    grad.addColorStop(0.4, `rgba(0,0,0,${(progress * 0.5).toFixed(2)})`);
+    grad.addColorStop(1,   'rgba(0,0,0,1)');
+    bCtx.globalCompositeOperation = 'destination-in';
+    bCtx.fillStyle = grad;
+    bCtx.fillRect(0, 0, bCanvas.width, bCanvas.height);
+
+    // 4. Draw masked blur onto result offscreen — overflow is clipped to w×h automatically
+    rCtx.drawImage(bCanvas, -pad, -pad);
+  }
+
+  // 5. Single clip + draw to main canvas — rounded corners are cleanly respected
+  ctx.save();
+  roundRect(ctx, x, y, w, h, rx);
+  ctx.clip();
+  ctx.drawImage(result, x, y, w, h);
+  ctx.restore();
+}
+
+function drawNode(id) {
+  const n = nodes[id];
+  const x = n.x + n.ox;
+  const y = n.y + n.oy;
+  
+  ctx.save();
+  
+  if (n.type === 'purple') {
+    // Depth blur driven by slider — real DoF compositing via depth mask
+    drawDepthBlur(ctx, x, y, n.w, n.h, n.rx, n.img, nodes['n-output-ui'].progress);
+    
+    // Chip settings - consistent sizing
+    const chipX = 24;
+    const chipW = 175;
+    const chipH = 44;
+    const chipR = 14;
+    const chip1Y = 42;
+    const chip2Y = 100;
+    const dotOffsetX = 18;
+    const dotR = 5;
+    const textOffsetX = 38;
+    
+    // Canny Edge chip
+    roundRect(ctx, x + chipX, y + chip1Y, chipW, chipH, chipR);
+    ctx.fillStyle = '#211927';
+    ctx.fill();
+    
+    // Yellow dot on left of chip
+    ctx.beginPath();
+    ctx.arc(x + chipX + dotOffsetX, y + chip1Y + chipH / 2, dotR, 0, Math.PI * 2);
+    ctx.fillStyle = '#F2FF59';
+    ctx.fill();
+    
+    // Chip text - CANNY EDGE
+    ctx.font = "800 14px 'PP Formula', sans-serif";
+    ctx.fillStyle = '#F2FF59';
+    ctx.fillText('CANNY EDGE', x + chipX + textOffsetX, y + chip1Y + chipH / 2 + 5);
+    
+    // Depth Map chip
+    roundRect(ctx, x + chipX, y + chip2Y, chipW, chipH, chipR);
+    ctx.fillStyle = '#211927';
+    ctx.fill();
+    
+    // Yellow dot on left of chip
+    ctx.beginPath();
+    ctx.arc(x + chipX + dotOffsetX, y + chip2Y + chipH / 2, dotR, 0, Math.PI * 2);
+    ctx.fillStyle = '#F2FF59';
+    ctx.fill();
+    
+    // Chip text - DEPTH MAP
+    ctx.font = "800 14px 'PP Formula', sans-serif";
+    ctx.fillStyle = '#F2FF59';
+    ctx.fillText('DEPTH MAP', x + chipX + textOffsetX, y + chip2Y + chipH / 2 + 5);
+  } else if (n.type === 'image') {
+    const filter = (id === 'n-blue') ? levelsFilter(nodes['n-output-ui'].progress) : null;
+    drawImageCover(ctx, x, y, n.w, n.h, n.rx, n.color, n.img, filter);
+  } else if (n.type === 'svg') {
+    if (n.img && n.img.complete && n.img.naturalWidth !== 0) {
+      ctx.drawImage(n.img, x, y, n.w, n.h);
+      
+      // Draw interactive slider over SVG 
+      if (typeof n.progress === 'number') {
+        const sliderX = x + 16;
+        const sliderY = y + 64;
+        const sliderW = 355.6;
+        const sliderH = 13.2;
+        const sliderRX = 6.6;
+        
+        // Background track
+        roundRect(ctx, sliderX, sliderY, sliderW, sliderH, sliderRX);
+        ctx.fillStyle = '#3C3C3C';
+        ctx.fill();
+        
+        // Filled track
+        const fillW = sliderW * n.progress;
+        if (fillW > 0) {
+          ctx.save();
+          roundRect(ctx, sliderX, sliderY, sliderW, sliderH, sliderRX);
+          ctx.clip();
+          ctx.fillStyle = '#C2BFB9';
+          ctx.fillRect(sliderX, sliderY, fillW, sliderH);
+          ctx.restore();
+        }
+      }
+    }
+  } else {
+    roundRect(ctx, x, y, n.w, n.h, n.rx);
+    ctx.fillStyle = n.color;
+    ctx.fill();
+  }
+  
+  ctx.restore();
+}
+
+function drawEdge(e) {
+  const a = anchor(e.src, e.sfx, e.sfy);
+  const b = anchor(e.tgt, e.tfx, e.tfy);
+  
+  // Cubic bezier with horizontal tangents at endpoints
+  const dx = b.x - a.x;
+  const cp1x = a.x + dx * 0.5;  // Control point 1: halfway x, same y as start
+  const cp1y = a.y;
+  const cp2x = a.x + dx * 0.5;  // Control point 2: halfway x, same y as end
+  const cp2y = b.y;
+  
+  ctx.save();
+  ctx.strokeStyle = '#F2FF59';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(a.x, a.y);
+  ctx.bezierCurveTo(cp1x, cp1y, cp2x, cp2y, b.x, b.y);
+  ctx.stroke();
+  
+  // Dots at endpoints
+  ctx.fillStyle = '#F2FF59';
+  ctx.beginPath();
+  ctx.arc(a.x, a.y, 5.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(b.x, b.y, 5.2, 0, Math.PI * 2);
+  ctx.fill();
+  
+  ctx.restore();
+}
+
+function drawBottomLines() {
+  // Removed
+}
+
+function draw() {
+  // Clear and set background
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = '#211927';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  
+  // Apply view transform
+  ctx.setTransform(vz, 0, 0, vz, vx, vy);
+  
+  // Draw nodes
+  drawNode('n-green');
+  drawNode('n-red');
+  drawNode('n-blue');
+  drawNode('n-purple');
+  drawNode('n-output-ui');
+  
+  // Draw bottom lines
+  drawBottomLines();
+  
+  // Draw edges on top
+  edges.forEach(drawEdge);
+}
+
+// ── View controls ──────────────────────────────────────────────────────
+function setView(x, y, z) {
+  vx = x; vy = y; vz = z;
+  draw();
+}
+
+function fitView() {
+  const sw = canvas.width;
+  const sh = canvas.height;
+  const z = Math.min(sw / 2150, sh / 1260) * 0.97;
+  setView((sw - 2150 * z) / 2, (sh - 1260 * z) / 2, z);
+}
+
+function resize() {
+  canvas.width = window.innerWidth * window.devicePixelRatio;
+  canvas.height = window.innerHeight * window.devicePixelRatio;
+  canvas.style.width = window.innerWidth + 'px';
+  canvas.style.height = window.innerHeight + 'px';
+  ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+  fitView();
+}
+
+// ── Interaction ────────────────────────────────────────────────────────
+let dragId = null, dragStart = { x: 0, y: 0 }, dragOffStart = { x: 0, y: 0 };
+let isSliding = null;
+
+function clientToWorld(cx, cy) {
+  return { x: (cx - vx) / vz, y: (cy - vy) / vz };
+}
+
+function hitTest(wx, wy) {
+  // Test in reverse order (top to bottom visually)
+  const order = ['n-output-ui', 'n-purple', 'n-blue', 'n-red', 'n-green'];
+  for (const id of order) {
+    const p = absPos(id);
+    if (wx >= p.x && wx <= p.x + p.w && wy >= p.y && wy <= p.y + p.h) {
+      return id;
+    }
+  }
+  return null;
+}
+
+function updateSliderInfo(id, wx) {
+  const p = absPos(id);
+  const sliderX = p.x + 16;
+  const sliderW = 355.6;
+  let val = (wx - sliderX) / sliderW;
+  val = Math.max(0, Math.min(1, val));
+  nodes[id].progress = val;
+  draw();
+}
+
+canvas.addEventListener('pointerdown', e => {
+  const w = clientToWorld(e.clientX, e.clientY);
+  const hit = hitTest(w.x, w.y);
+  
+  if (hit) {
+    if (hit === 'n-output-ui') {
+      const p = absPos(hit);
+      if (w.y >= p.y + 50 && w.y <= p.y + 90 && w.x >= p.x + 16 && w.x <= p.x + 371) {
+        isSliding = hit;
+        updateSliderInfo(hit, w.x);
+        canvas.setPointerCapture(e.pointerId);
+        return;
+      }
+    }
+
+    dragId = hit;
+    dragStart = w;
+    dragOffStart = { x: nodes[hit].ox, y: nodes[hit].oy };
+    canvas.setPointerCapture(e.pointerId);
+    canvas.style.cursor = 'grabbing';
+  }
+});
+
+canvas.addEventListener('pointermove', e => {
+  if (isSliding) {
+    const w = clientToWorld(e.clientX, e.clientY);
+    updateSliderInfo(isSliding, w.x);
+  } else if (dragId) {
+    const w = clientToWorld(e.clientX, e.clientY);
+    nodes[dragId].ox = dragOffStart.x + (w.x - dragStart.x);
+    nodes[dragId].oy = dragOffStart.y + (w.y - dragStart.y);
+    draw();
+  } else {
+    // Hover cursor
+    const w = clientToWorld(e.clientX, e.clientY);
+    canvas.style.cursor = hitTest(w.x, w.y) ? 'grab' : 'default';
+  }
+});
+
+canvas.addEventListener('pointerup', () => {
+  dragId = null;
+  isSliding = null;
+  canvas.style.cursor = 'default';
+});
+
+// ── Init ───────────────────────────────────────────────────────────────
+async function init() {
+  // Wait for PP Formula font to load
+  try {
+    await document.fonts.load("800 13px 'PP Formula'");
+  } catch (e) {
+    console.log('Font load error, using fallback');
+  }
+  resize();
+}
+
+window.addEventListener('load', init);
+window.addEventListener('resize', resize);
+</script>
+</body>
+</html>
